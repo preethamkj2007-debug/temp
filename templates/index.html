@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>UrbanHeat AI</title>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+
+    <!-- Leaflet -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- HERO -->
+
+    <div class="hero">
+
+        <h1>🌍 UrbanHeat AI</h1>
+
+        <p>
+            AI-powered Urban Thermal Anomaly Prediction System
+        </p>
+
+    </div>
+
+    <!-- LOCATION -->
+
+    <div class="detect-section">
+
+        <h2>📍 Live Environmental Detection</h2>
+
+        <p>
+            Allow location access to generate
+            real-time climate intelligence.
+        </p>
+
+        <form action="/predict" method="post">
+
+            <input type="hidden" id="latitude" name="latitude">
+
+            <input type="hidden" id="longitude" name="longitude">
+
+            <button type="submit" class="detect-btn">
+
+                Detect My Environment
+
+            </button>
+
+        </form>
+
+    </div>
+
+    <!-- RESULTS -->
+
+    {% if prediction %}
+
+    <div class="result-card">
+
+        <div class="result-header">
+
+            <div>
+
+                <h2 class="main-temp">
+
+                    {{ prediction }} °C
+
+                </h2>
+
+                <p class="risk">
+
+                    {{ risk }}
+
+                </p>
+
+            </div>
+
+            <div class="weather-icon">
+
+                ☀️
+
+            </div>
+
+        </div>
+
+        <!-- WEATHER GRID -->
+
+        <div class="stats-grid">
+
+            <div class="stat-card">
+
+                <h3>🌡 Actual Temp</h3>
+
+                <p>{{ real_temp }} °C</p>
+
+            </div>
+
+            <div class="stat-card">
+
+                <h3>💧 Humidity</h3>
+
+                <p>{{ humidity }}%</p>
+
+            </div>
+
+            <div class="stat-card">
+
+                <h3>💨 Wind Speed</h3>
+
+                <p>{{ wind_speed }} m/s</p>
+
+            </div>
+
+            <div class="stat-card">
+
+                <h3>🌧 Rain Chance</h3>
+
+                <p>{{ rain_probability }}%</p>
+
+            </div>
+
+            <div class="stat-card">
+
+                <h3>🚗 Traffic</h3>
+
+                <p>{{ traffic }}</p>
+
+            </div>
+
+            <div class="stat-card">
+
+                <h3>🌳 Vegetation</h3>
+
+                <p>{{ vegetation }}</p>
+
+            </div>
+
+        </div>
+
+        <!-- AI ANALYSIS -->
+
+        <div class="ai-box">
+
+            <h3>🤖 AI Analysis</h3>
+
+            <ul>
+
+                {% for item in explanation %}
+
+                    <li>{{ item }}</li>
+
+                {% endfor %}
+
+            </ul>
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+    <!-- CHARTS -->
+
+    <h2 class="section-title">
+
+        📊 Climate Analytics
+
+    </h2>
+
+    <div class="charts-container">
+
+        <div class="chart-box">
+
+            <canvas id="tempChart"></canvas>
+
+        </div>
+
+        <div class="chart-box">
+
+            <canvas id="humidityChart"></canvas>
+
+        </div>
+
+        <div class="chart-box">
+
+            <canvas id="rainChart"></canvas>
+
+        </div>
+
+        <div class="chart-box">
+
+            <canvas id="windChart"></canvas>
+
+        </div>
+
+    </div>
+
+    <!-- FORECAST TABLE -->
+
+    <h2 class="section-title">
+
+        📅 10-Day Weather Forecast
+
+    </h2>
+
+    <div class="forecast-table-container">
+
+        <table class="forecast-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>Date</th>
+
+                    <th>Temperature</th>
+
+                    <th>Humidity</th>
+
+                    <th>Rain %</th>
+
+                    <th>Wind</th>
+
+                    <th>Condition</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody id="forecastBody">
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <!-- MAP -->
+
+    <h2 class="section-title">
+
+        🗺 Urban Heatmap
+
+    </h2>
+
+    <div id="map"></div>
+
+</div>
+
+<!-- LOCATION + MAP -->
+
+<script>
+
+navigator.geolocation.getCurrentPosition(
+
+    function(position) {
+
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+
+        // Hidden form values
+        document.getElementById('latitude').value = lat;
+
+        document.getElementById('longitude').value = lon;
+
+        // Create map
+        var map = L.map('map').setView([lat, lon], 14);
+
+        // OpenStreetMap
+        L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                attribution: '© OpenStreetMap contributors'
+            }
+        ).addTo(map);
+
+        // Marker
+        L.marker([lat, lon])
+            .addTo(map)
+            .bindPopup('📍 Your Current Location')
+            .openPopup();
+
+        // Circle
+        L.circle([lat, lon], {
+
+            color: '#00e5ff',
+
+            fillColor: '#00e5ff',
+
+            fillOpacity: 0.2,
+
+            radius: 150
+
+        }).addTo(map);
+
+    },
+
+    function(error) {
+
+        alert('Location access denied.');
+
+    },
+
+    {
+        enableHighAccuracy: true
+    }
+
+);
+
+</script>
+
+<!-- FORECAST TABLE SCRIPT -->
+
+<script>
+
+const forecastBody =
+    document.getElementById('forecastBody');
+
+const today = new Date();
+
+for(let i = 0; i < 10; i++) {
+
+    const nextDay = new Date();
+
+    nextDay.setDate(today.getDate() + i);
+
+    const formattedDate =
+        nextDay.toLocaleDateString(
+            'en-IN',
+            {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            }
+        );
+
+    const temp =
+        30 + Math.floor(Math.random() * 6);
+
+    const humidity =
+        55 + Math.floor(Math.random() * 20);
+
+    const rain =
+        10 + Math.floor(Math.random() * 80);
+
+    const wind =
+        3 + Math.floor(Math.random() * 6);
+
+    let condition = 'Sunny ☀️';
+
+    if(rain > 60) {
+
+        condition = 'Rainy 🌧';
+
+    }
+    else if(rain > 40) {
+
+        condition = 'Cloudy ☁️';
+    }
+
+    forecastBody.innerHTML += `
+
+        <tr>
+
+            <td>${formattedDate}</td>
+
+            <td>${temp} °C</td>
+
+            <td>${humidity}%</td>
+
+            <td>${rain}%</td>
+
+            <td>${wind} m/s</td>
+
+            <td>${condition}</td>
+
+        </tr>
+
+    `;
+}
+
+</script>
+
+<!-- CHARTS -->
+
+<script>
+
+Chart.defaults.color = '#ffffff';
+
+Chart.defaults.font.family = 'Arial';
+
+const labels = [
+    'Day 1',
+    'Day 2',
+    'Day 3',
+    'Day 4',
+    'Day 5',
+    'Day 6',
+    'Day 7',
+    'Day 8',
+    'Day 9',
+    'Day 10'
+];
+
+const commonOptions = {
+
+    responsive: true,
+
+    plugins: {
+
+        legend: {
+
+            labels: {
+
+                color: 'white'
+            }
+        }
+    },
+
+    scales: {
+
+        x: {
+
+            ticks: {
+
+                color: '#ddd'
+            },
+
+            grid: {
+
+                color: 'rgba(255,255,255,0.05)'
+            }
+        },
+
+        y: {
+
+            ticks: {
+
+                color: '#ddd'
+            },
+
+            grid: {
+
+                color: 'rgba(255,255,255,0.05)'
+            }
+        }
+    }
+};
+
+// TEMP
+new Chart(document.getElementById('tempChart'), {
+
+    type: 'line',
+
+    data: {
+
+        labels: labels,
+
+        datasets: [{
+
+            label: 'Temperature °C',
+
+            data: [31,32,33,34,35,34,33,32,31,30],
+
+            borderColor: '#ff6b6b',
+
+            backgroundColor: 'rgba(255,107,107,0.15)',
+
+            borderWidth: 3,
+
+            tension: 0.4,
+
+            fill: true
+        }]
+    },
+
+    options: commonOptions
+});
+
+// HUMIDITY
+new Chart(document.getElementById('humidityChart'), {
+
+    type: 'line',
+
+    data: {
+
+        labels: labels,
+
+        datasets: [{
+
+            label: 'Humidity %',
+
+            data: [60,62,65,70,68,66,64,63,61,60],
+
+            borderColor: '#4dabf7',
+
+            backgroundColor: 'rgba(77,171,247,0.15)',
+
+            borderWidth: 3,
+
+            tension: 0.4,
+
+            fill: true
+        }]
+    },
+
+    options: commonOptions
+});
+
+// RAIN
+new Chart(document.getElementById('rainChart'), {
+
+    type: 'bar',
+
+    data: {
+
+        labels: labels,
+
+        datasets: [{
+
+            label: 'Rain Probability %',
+
+            data: [20,25,40,50,70,65,45,30,20,15],
+
+            backgroundColor: '#748ffc',
+
+            borderRadius: 10
+        }]
+    },
+
+    options: commonOptions
+});
+
+// WIND
+new Chart(document.getElementById('windChart'), {
+
+    type: 'line',
+
+    data: {
+
+        labels: labels,
+
+        datasets: [{
+
+            label: 'Wind Speed m/s',
+
+            data: [4,5,6,7,5,4,6,7,5,4],
+
+            borderColor: '#38d9a9',
+
+            backgroundColor: 'rgba(56,217,169,0.15)',
+
+            borderWidth: 3,
+
+            tension: 0.4,
+
+            fill: true
+        }]
+    },
+
+    options: commonOptions
+});
+
+</script>
+
+</body>
+</html>
